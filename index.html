@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Silêncio — ultrassom antilatido</title>
+<meta name="claude:search" content="App de celular que escuta latidos pelo microfone e responde com um som ultrassônico curto, trocando de frequência e padrão até descobrir qual faz cada cão parar. Tem cadastro de vários cães, medidor circular de nível, barras de eficácia por onda, ajustes e registro. Tema escuro azul-noite com destaque âmbar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1b2a;--bg2:#13263a;--ink:#eef4fa;--mut:#9fb3c8;--acc:#ffb020;--ok:#5ee0a0;--bad:#ff6b6b;--line:#24405c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:30px}h2{font-size:21px;margin-bottom:12px}
+main{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+section{background:var(--bg2);border-radius:18px;padding:18px;margin-top:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mut{color:var(--mut);font-size:14px}
+button,select,input[type=text]{font:inherit;font-size:16px;border-radius:12px;min-height:44px}
+button{background:var(--line);color:var(--ink);border:0;padding:10px 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);color:#1b1200;font-size:18px;padding:14px 26px}
+button.stop{background:var(--bad);color:#fff}
+select,input[type=text]{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px 12px}
+.hero{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr)}.ring{max-width:220px;margin:0 auto}}
+.ring{position:relative;aspect-ratio:1;width:100%}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-family:Outfit;font-size:34px;display:block}
+.state{font-size:15px;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+label{display:block;margin-top:12px;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.figs div{background:var(--bg);border-radius:12px;padding:10px}
+.figs b{font-family:Outfit;font-size:26px;display:block}
+.prof{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mut)}
+.prof.best .bar i{background:var(--ok)}
+.prof.best span:first-child{color:var(--ok);font-weight:600}
+.dogs{display:flex;gap:8px;flex-wrap:wrap}
+.dog{background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
+.dog[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+ol{margin:0;padding-left:20px;font-size:14px;max-height:260px;overflow:auto}
+li{padding:2px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.acc{color:var(--acc)}
+.warn{border-left:4px solid var(--acc)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <h1>Silêncio</h1>
+  <span class="mut" id="sr">Ultrassom antilatido</span>
+</div>
+
+<section>
+  <div class="hero">
+    <div class="ring">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#24405c" stroke-width="8"/>
+        <circle id="lvl" cx="50" cy="50" r="44" fill="none" stroke="#ffb020" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
+      <div class="c"><b id="freq">—</b><span class="state" id="state">Desligado</span></div>
+    </div>
+    <div>
+      <p id="msg" style="margin:0 0 6px">Toque em Ativar, permita o microfone e deixe o celular perto dos cães, com a tela ligada.</p>
+      <div class="row">
+        <button class="main" id="go">Ativar</button>
+        <button id="test">Testar som</button>
+        <button id="check">Verificar caixa de som</button>
+      </div>
+      <div class="figs">
+        <div><b id="fBarks">0</b><span class="mut">latidos hoje</span></div>
+        <div><b id="fRate">—</b><span class="mut">pararam após o som</span></div>
+        <div><b id="fEmit">0</b><span class="mut">disparos na última hora</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Cães</h2>
+  <p class="mut" style="margin-top:0">Cada cão aprende a sua própria onda. Toque no cão que está latindo, ou deixe em Automático para o app tentar reconhecer pelo tom do latido.</p>
+  <div class="dogs" id="dogs"></div>
+  <div class="row">
+    <input type="text" id="dogName" placeholder="Nome do cão" maxlength="20" style="flex:1 1 160px">
+    <button id="addDog">Adicionar</button>
+    <button id="delDog">Remover selecionado</button>
+  </div>
+</section>
+
+<section>
+  <h2 id="learnT">O que funciona</h2>
+  <p class="mut" style="margin-top:0" id="learnS">Taxa de vezes em que o cão parou de latir depois de cada onda. A melhor fica em verde.</p>
+  <div id="profs"></div>
+</section>
+
+<section>
+  <h2>Ajustes</h2>
+  <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="ext" style="width:24px;height:24px;accent-color:var(--acc)"> Caixa de som externa: liberar frequências acima de 23 kHz (até 44 kHz)</label>
+  <p class="mut" style="margin:4px 0 0">Só funciona se a caixa e a saída de áudio forem capazes de reproduzir isso: em geral caixa com fio e tweeter, ligada a uma saída de 96 kHz. Bluetooth não passa dessas frequências. O teste pelo microfone só confirma até 23 kHz.</p>
+  <label>Sensibilidade do microfone: <b id="vSens"></b>
+    <input type="range" id="sens" min="6" max="30" step="1"></label>
+  <label>Volume do ultrassom: <b id="vVol"></b>
+    <input type="range" id="vol" min="10" max="100" step="5"></label>
+  <label>Duração de cada disparo: <b id="vDur"></b>
+    <input type="range" id="dur" min="0.5" max="3" step="0.25"></label>
+  <label>Tempo para avaliar se parou: <b id="vWin"></b>
+    <input type="range" id="win" min="4" max="20" step="1"></label>
+  <label>Limite de disparos por hora: <b id="vMax"></b>
+    <input type="range" id="max" min="10" max="120" step="10"></label>
+  <label>Frequência do teste: <b id="vTf"></b>
+    <input type="range" id="tf" min="1000" max="23000" step="500"></label>
+  <div class="row"><button id="reset">Apagar aprendizado</button></div>
+</section>
+
+<section>
+  <h2>Registro</h2>
+  <ol id="log" reversed></ol>
+</section>
+
+<section class="warn">
+  <h2>Antes de usar</h2>
+  <details open><summary>Limites do celular</summary>
+  <p>Use "Verificar caixa de som" com o celular encostado na caixa: o app toca cada frequência, mede pelo microfone se ela saiu e passa a usar só as que saíram. Caixa via Bluetooth costuma cortar acima de 16 a 20 kHz; com cabo P2 (entrada AUX) o resultado é bem melhor.</p><p>Cães ouvem até cerca de 45 kHz, mas o alto-falante de celular quase sempre só reproduz até 20 a 22 kHz. Por isso o app usa a faixa de 15 a 23 kHz, que alguns adultos e muitas crianças ainda conseguem ouvir como um chiado. Use "Testar som" a 1000 Hz para confirmar que o áudio sai, depois suba a frequência. Para alcance real, ligue o celular a uma caixa de som com tweeter.</p></details>
+  <details><summary>Bem-estar dos cães</summary>
+  <p>O som só toca logo após um latido, nunca contínuo, e há limite por hora e pausa depois de três tentativas sem resultado. Se um cão parecer assustado, se esconder ou tremer, pare e procure um adestrador. Elogiar e recompensar quando ele fica quieto acelera muito o aprendizado. Não use perto de outros animais que ouvem ultrassom, como gatos, coelhos e roedores.</p></details>
+  <details><summary>Como o aprendizado funciona</summary>
+  <p>São até 24 ondas: 8 frequências de 15 a 22 kHz em 3 padrões (mais 15 no modo caixa externa) (contínuo, pulsado e varredura). A cada latido o app dispara uma onda e escuta. Se o cão ficar quieto durante o tempo de avaliação, a onda ganha um ponto. Se latir de novo, o app troca para outra onda na hora, até três vezes. Com o tempo ele passa a usar a que mais funciona para cada cão, e ainda testa as outras de vez em quando.</p></details>
+  <details><summary>Dicas</summary>
+  <p>Mantenha o app aberto e a tela ligada (o app pede para a tela não apagar). Vozes e barulhos altos podem ser contados como latido: ajuste a sensibilidade. No Automático, toque primeiro no nome do cão nos primeiros latidos de cada um para o app aprender o tom de cada voz.</p></details>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='silencio-v1';
+const BASEF=[15000,16000,17000,18000,19000,20000,21000,22000],HIF=[25000,28000,32000,38000,44000];
+let FREQS=BASEF;
+const PATS={c:'contínuo',p:'pulsado',s:'varredura'};
+const def={set:{sens:16,vol:80,dur:1.5,win:8,max:60,tf:1000},dogs:[{id:'d1',name:'Todos',pitch:0,n:0,st:{}}],sel:'auto',log:[],emits:[],days:{}};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||def}catch(e){S=def}
+S=Object.assign(structuredClone(def),S);S.set=Object.assign({},def.set,S.set);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const hhmm=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+let ctx,an,mic,buf,maxF=22000,timer,wake,running=false;
+let calibTill=0,base=-90,above=0,lastBark=0,phase='idle',phaseEnd=0,episode=null,cool=0,curDog=null,emitting=null;
+
+function profiles(){const ok=S.spk&&S.spk.length?S.spk:null;return FREQS.filter(f=>f<=maxF&&(f>23000||!ok||ok.includes(f))).flatMap(f=>Object.keys(PATS).map(p=>f+p))}
+const pname=k=>(parseInt(k)/1000).toLocaleString('pt-BR')+' kHz '+PATS[k.slice(-1)];
+
+function log(t,c=''){S.log.unshift({t:hhmm(),m:t,c});S.log.length=Math.min(S.log.length,60);save();renderLog()}
+function renderLog(){$('log').innerHTML=S.log.map(l=>`<li class="${l.c}">${esc(l.t)} · ${esc(l.m)}</li>`).join('')}
+
+function dogById(id){return S.dogs.find(d=>d.id===id)}
+function renderDogs(){
+  const list=[{id:'auto',name:'Automático'},...S.dogs];
+  $('dogs').innerHTML=list.map(d=>`<button class="dog" data-id="${esc(d.id)}" aria-pressed="${S.sel===d.id}">${esc(d.name)}</button>`).join('');
+}
+function viewDog(){return S.sel==='auto'?(curDog||S.dogs[0]):dogById(S.sel)}
+function renderProfs(){
+  const d=viewDog();if(!d)return;
+  $('learnT').textContent='O que funciona: '+d.name;
+  const ks=profiles();const best=bestOf(d);
+  $('profs').innerHTML=ks.map(k=>{const s=d.st[k]||{n:0,w:0};const r=s.n?s.w/s.n:0;
+    return `<div class="prof${k===best?' best':''}"><span>${pname(k)}</span><div class="bar"><i style="width:${Math.round(r*100)}%"></i></div><span class="mut">${s.n?Math.round(r*100)+'% · '+s.n:'novo'}</span></div>`}).join('');
+}
+function bestOf(d){let b=null,bv=-1;for(const k of profiles()){const s=d.st[k];if(!s||s.n<3)continue;const v=(s.w+1)/(s.n+2);if(v>bv){bv=v;b=k}}return b}
+function renderFigs(){
+  const t=S.days[today()]||{b:0,e:0,w:0};
+  $('fBarks').textContent=t.b;$('fRate').textContent=t.e?Math.round(t.w/t.e*100)+'%':'—';
+  const h=Date.now()-3600e3;S.emits=S.emits.filter(x=>x>h);$('fEmit').textContent=S.emits.length;
+}
+function day(){return S.days[today()]||(S.days[today()]={b:0,e:0,w:0})}
+
+// escolha da onda: amostragem de Thompson sobre Beta(w+1, n-w+1)
+function gamma(a){if(a<1)return gamma(a+1)*Math.random()**(1/a);const d=a-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=randn();v=1+c*x}while(v<=0);v=v*v*v;const u=Math.random();if(u<1-.0331*x**4||Math.log(u)<.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+function randn(){return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random())}
+function pick(d,skip){
+  let b=null,bv=-1;
+  for(const k of profiles()){if(skip.includes(k))continue;const s=d.st[k]||{n:0,w:0};const x=gamma(s.w+1),y=gamma(s.n-s.w+1);const v=x/(x+y);if(v>bv){bv=v;b=k}}
+  return b||profiles()[0];
+}
+
+function emit(k,secs){
+  const f=parseInt(k),p=k.slice(-1),t=ctx.currentTime+.02,end=t+secs;
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
+  const V=S.set.vol/100;
+  o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0,ctx.currentTime);
+  if(p==='p'){for(let x=t;x<end;x+=.1){g.gain.setValueAtTime(0,x);g.gain.linearRampToValueAtTime(V,x+.005);g.gain.setValueAtTime(V,x+.045);g.gain.linearRampToValueAtTime(0,x+.05)}}
+  else{g.gain.linearRampToValueAtTime(V,t+.02);g.gain.setValueAtTime(V,end-.02);g.gain.linearRampToValueAtTime(0,end)}
+  if(p==='s'){const lo=Math.max(14000,f-1500),hi=Math.min(maxF,f+1500);for(let x=t;x<end;x+=.25){o.frequency.linearRampToValueAtTime(hi,x+.125);o.frequency.linearRampToValueAtTime(lo,x+.25)}}
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(end+.05);
+  emitting={k,end:performance.now()+secs*1000+60};
+  $('freq').textContent=(f/1000).toLocaleString('pt-BR')+' kHz';
+}
+
+function identify(pitch){
+  if(S.sel!=='auto')return dogById(S.sel);
+  const c=S.dogs.filter(d=>d.n>=3&&d.id!=='d1');
+  if(!c.length)return S.dogs[0];
+  return c.reduce((a,b)=>Math.abs(b.pitch-pitch)<Math.abs(a.pitch-pitch)?b:a);
+}
+
+function onBark(pitch){
+  const now=performance.now();
+  day().b++;
+  const d=identify(pitch);
+  if(S.sel!=='auto'&&d){d.pitch=(d.pitch*d.n+pitch)/(d.n+1);d.n=Math.min(d.n+1,50)}
+  if(episode){
+    if(now<episode.ignoreTill)return renderFigs();
+    // latiu de novo dentro da janela: a onda não funcionou
+    const s=episode.dog.st[episode.k]||(episode.dog.st[episode.k]={n:0,w:0});s.n++;day().e++;
+    log(`${episode.dog.name} latiu de novo: ${pname(episode.k)} não funcionou`,'bad');
+    episode.tried.push(episode.k);
+    if(episode.tried.length>=3){log('Três tentativas sem efeito. Pausa de 30 s.','acc');episode=null;cool=now+30000;phase='idle';save();renderAll();return}
+    fire(episode.dog,episode.tried);return;
+  }
+  if(now<cool){renderFigs();return}
+  curDog=d;
+  log(`Latido (${Math.round(pitch)} Hz)${S.dogs.length>1?' · '+d.name:''}`);
+  fire(d,[]);
+}
+
+function fire(d,tried){
+  const h=Date.now()-3600e3;S.emits=S.emits.filter(x=>x>h);
+  if(S.emits.length>=S.set.max){log('Limite por hora atingido, só escutando.','acc');episode=null;cool=performance.now()+60000;renderFigs();return}
+  const k=pick(d,tried);
+  emit(k,S.set.dur);S.emits.push(Date.now());
+  const now=performance.now();
+  episode={dog:d,k,tried,ignoreTill:now+S.set.dur*1000+400,end:now+(S.set.dur+S.set.win)*1000};
+  phase='emit';
+  log(`Disparo ${pname(k)}`,'acc');save();renderAll();
+}
+
+function tick(){
+  if(!an)return;
+  an.getFloatFrequencyData(buf);
+  const bin=ctx.sampleRate/an.fftSize,a=Math.floor(400/bin),b=Math.ceil(4000/bin);
+  let p=0,pk=-1e9,pf=0;
+  for(let i=a;i<=b;i++){const v=buf[i];p+=10**(v/10);if(v>pk){pk=v;pf=i*bin}}
+  const lvl=10*Math.log10(p/(b-a+1)+1e-12);
+  if(performance.now()<calibTill){base=base===-90?lvl:base*.8+lvl*.2;return}
+  const th=base+(31-S.set.sens);
+  if(lvl>th&&lvl>-75){above++;if(above===3&&performance.now()-lastBark>350){lastBark=performance.now();onBark(pf)}}
+  else{above=0;base=base*.995+lvl*.005}
+  const now=performance.now();
+  $('lvl').setAttribute('stroke-dashoffset',276.5*(1-Math.max(0,Math.min(1,(lvl-base)/30))));
+  if(emitting&&now>emitting.end){emitting=null}
+  if(episode&&now>episode.end){
+    const s=episode.dog.st[episode.k]||(episode.dog.st[episode.k]={n:0,w:0});s.n++;s.w++;day().e++;day().w++;
+    log(`${episode.dog.name} ficou quieto: ${pname(episode.k)} funcionou`,'ok');
+    episode=null;save();renderAll();
+  }
+  $('state').textContent=emitting?'Emitindo':episode?'Avaliando…':now<cool?'Em pausa':'Escutando';
+  if(!emitting&&!episode)$('freq').textContent=Math.round(lvl-base)>0?'+'+Math.round(lvl-base)+' dB':'0 dB';
+}
+
+async function ensureCtx(){
+  if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;
+    if(S.set.ext){try{ctx=new AC({sampleRate:96000})}catch(e){ctx=new AC()}}else ctx=new AC();
+    maxF=Math.min(S.set.ext?44000:23000,ctx.sampleRate/2-1000);FREQS=S.set.ext?BASEF.concat(HIF):BASEF;
+    if(S.set.ext&&maxF<=23000)log('Este aparelho não aceitou áudio a 96 kHz; ficando até '+maxF/1000+' kHz','bad');
+    $('sr').textContent=`Áudio a ${ctx.sampleRate/1000} kHz · máx. ${maxF/1000} kHz`;$('tf').max=maxF}
+  if(ctx.state==='suspended')await ctx.resume();
+}
+
+async function start(){
+  try{
+    await ensureCtx();
+    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=ctx.createMediaStreamSource(mic);an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.2;
+    buf=new Float32Array(an.frequencyBinCount);src.connect(an);
+    base=-90;calibTill=performance.now()+3000;
+    timer=setInterval(tick,30);running=true;
+    try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+    $('go').textContent='Desligar';$('go').className='stop';
+    $('msg').textContent='Calibrando o ruído do ambiente por alguns segundos. Depois é só deixar escutando.';
+    log('Ativado');renderProfs();
+  }catch(e){$('msg').textContent='Não consegui abrir o microfone: '+e.message+'. Abra a página por https e permita o microfone.'}
+}
+function stop(){
+  clearInterval(timer);mic?.getTracks().forEach(t=>t.stop());an=null;running=false;episode=null;
+  try{wake?.release()}catch(e){}
+  $('go').textContent='Ativar';$('go').className='main';$('state').textContent='Desligado';$('freq').textContent='—';
+  $('msg').textContent='Desligado.';log('Desligado');
+}
+document.addEventListener('visibilitychange',async()=>{if(running&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+$('go').onclick=()=>running?stop():start();
+$('test').onclick=async()=>{await ensureCtx();const f=Math.min(+S.set.tf,maxF);
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;
+  const V=f<5000?.15:S.set.vol/100;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+.02);g.gain.setValueAtTime(V,t+.98);g.gain.linearRampToValueAtTime(0,t+1);
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1.05);log('Teste a '+f+' Hz')};
+
+const sliders={sens:[v=>v+' / 30'],vol:[v=>v+'%'],dur:[v=>(+v).toLocaleString('pt-BR')+' s'],win:[v=>v+' s'],max:[v=>v],tf:[v=>(+v).toLocaleString('pt-BR')+' Hz']};
+for(const k in sliders){const el=$(k),lab=$('v'+k[0].toUpperCase()+k.slice(1));el.value=S.set[k];lab.textContent=sliders[k][0](el.value);
+  el.oninput=()=>{S.set[k]=+el.value;lab.textContent=sliders[k][0](el.value);save()}}
+
+$('dogs').onclick=e=>{const b=e.target.closest('.dog');if(!b)return;S.sel=b.dataset.id;curDog=null;save();renderDogs();renderProfs()};
+$('addDog').onclick=()=>{const n=$('dogName').value.trim();if(!n)return;
+  if(S.dogs.length===1&&S.dogs[0].id==='d1'&&!Object.keys(S.dogs[0].st).length)S.dogs=[];
+  const d={id:'d'+Date.now(),name:n,pitch:0,n:0,st:{}};S.dogs.push(d);S.sel=d.id;$('dogName').value='';save();renderAll();log('Cão adicionado: '+n)};
+let armDel=0;
+$('delDog').onclick=()=>{if(S.sel==='auto'||S.dogs.length<2){$('delDog').textContent='Escolha um cão';setTimeout(()=>$('delDog').textContent='Remover selecionado',1500);return}
+  if(Date.now()-armDel>3000){armDel=Date.now();$('delDog').textContent='Toque de novo para remover';return}
+  S.dogs=S.dogs.filter(d=>d.id!==S.sel);S.sel='auto';$('delDog').textContent='Remover selecionado';save();renderAll()};
+let armReset=0;
+$('reset').onclick=()=>{if(Date.now()-armReset>3000){armReset=Date.now();$('reset').textContent='Toque de novo para apagar tudo';return}
+  S.dogs.forEach(d=>{d.st={};d.n=0;d.pitch=0});S.days={};S.emits=[];S.log=[];$('reset').textContent='Apagar aprendizado';save();renderAll()};
+
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('check').onclick=async()=>{
+  const btn=$('check');if(btn.disabled)return;btn.disabled=true;
+  try{
+    await ensureCtx();
+    let st=mic,own=false;
+    if(!st){st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});own=true}
+    const src=ctx.createMediaStreamSource(st),a2=ctx.createAnalyser();a2.fftSize=4096;a2.smoothingTimeConstant=0;src.connect(a2);
+    const fb=new Float32Array(a2.frequencyBinCount),bin=ctx.sampleRate/a2.fftSize;
+    const meas=async(f,ms)=>{let m=-200;const i=Math.round(f/bin),t=performance.now()+ms;while(performance.now()<t){a2.getFloatFrequencyData(fb);for(let j=i-2;j<=i+2;j++)m=Math.max(m,fb[j]);await sleep(30)}return m};
+    const res=[];
+    for(const f of FREQS.filter(f=>f<=Math.min(maxF,23000))){
+      btn.textContent='Medindo '+(f/1000).toLocaleString('pt-BR')+' kHz…';
+      const q=await meas(f,400);
+      const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=f;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(S.set.vol/100,t+.03);g.gain.setValueAtTime(S.set.vol/100,t+.9);g.gain.linearRampToValueAtTime(0,t+.95);
+      o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1);
+      await sleep(150);const on=await meas(f,600);await sleep(300);
+      res.push({f,d:on-q});
+    }
+    src.disconnect();if(own)st.getTracks().forEach(t=>t.stop());
+    const ok=res.filter(x=>x.d>10).map(x=>x.f);
+    S.spk=ok.length?ok:null;save();renderProfs();
+    log('Caixa de som: '+res.map(x=>(x.f/1000).toLocaleString('pt-BR')+' kHz '+(x.d>10?'saiu':'não saiu')).join(', '),ok.length?'ok':'bad');
+    $('msg').textContent=ok.length?`Saíram ${ok.length} de ${res.length} frequências. O app vai usar só essas.`:'Nenhuma frequência foi detectada. Se for Bluetooth, tente cabo P2. Alguns microfones de celular também não captam acima de 20 kHz; nesse caso o app segue usando todas.';
+  }catch(e){$('msg').textContent='Não consegui medir: '+e.message}
+  btn.textContent='Verificar caixa de som';btn.disabled=false;
+};
+
+$('ext').checked=!!S.set.ext;
+$('ext').onchange=async()=>{S.set.ext=$('ext').checked;save();const was=running;if(was)stop();
+  if(ctx){try{await ctx.close()}catch(e){}ctx=null}
+  FREQS=S.set.ext?BASEF.concat(HIF):BASEF;maxF=S.set.ext?44000:22000;renderProfs();
+  log(S.set.ext?'Frequências altas liberadas (25 a 44 kHz)':'Voltando para até 23 kHz');if(was)start()};
+FREQS=S.set.ext?BASEF.concat(HIF):BASEF;maxF=S.set.ext?44000:22000;
+function renderAll(){renderDogs();renderProfs();renderFigs();renderLog()}
+renderAll();setInterval(renderFigs,15000);
+}
+</script>
+</body>
+</html>
