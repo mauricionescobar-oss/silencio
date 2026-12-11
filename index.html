@@ -159,7 +159,7 @@ const hhmm=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-d
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 let ctx,an,mic,buf,maxF=22000,timer,wake,running=false;
-let ev=null,lastRej=0,recent=[],calibTill=0,base=-90,above=0,lastBark=0,phase='idle',phaseEnd=0,episode=null,cool=0,curDog=null,emitting=null;
+let muteTill=0,ev=null,lastRej=0,recent=[],calibTill=0,base=-90,above=0,lastBark=0,phase='idle',phaseEnd=0,episode=null,cool=0,curDog=null,emitting=null;
 
 function profiles(){const ok=S.spk&&S.spk.length?S.spk:null;return FREQS.filter(f=>f<=maxF&&(f>23000||!ok||ok.includes(f))).flatMap(f=>Object.keys(PATS).map(p=>f+p))}
 const pname=k=>(parseInt(k)/1000).toLocaleString('pt-BR')+' kHz '+PATS[k.slice(-1)];
@@ -207,7 +207,7 @@ function emit(k,secs){
   else{g.gain.linearRampToValueAtTime(V,t+.02);g.gain.setValueAtTime(V,end-.02);g.gain.linearRampToValueAtTime(0,end)}
   if(p==='s'){const lo=Math.max(14000,f-1500),hi=Math.min(maxF,f+1500);for(let x=t;x<end;x+=.25){o.frequency.linearRampToValueAtTime(hi,x+.125);o.frequency.linearRampToValueAtTime(lo,x+.25)}}
   o.connect(g).connect(ctx.destination);o.start(t);o.stop(end+.05);
-  emitting={k,end:performance.now()+secs*1000+60};
+  emitting={k,end:performance.now()+secs*1000+60};muteTill=performance.now()+secs*1000+700;
   $('freq').textContent=(f/1000).toLocaleString('pt-BR')+' kHz';
 }
 
@@ -277,6 +277,7 @@ function tick(){
   const ratio=lvl-10*Math.log10(hp/(h1-h0+1)+1e-12); // graves/médios vs agudos
   const t=performance.now();
   if(t<calibTill){base=base===-90?lvl:base*.8+lvl*.2;return}
+  if(t<muteTill){ev=null;return}
   const th=base+(31-S.set.sens);
   if(lvl>th&&lvl>-75){
     if(!ev)ev={t0:t,n:0,flat:0,ratio:0,pf:[],pk:-1e9};
@@ -333,7 +334,7 @@ $('go').onclick=()=>running?stop():start();
 $('test').onclick=async()=>{await ensureCtx();const f=Math.min(+S.set.tf,maxF);
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;
   const V=f<5000?.15:S.set.vol/100;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+.02);g.gain.setValueAtTime(V,t+.98);g.gain.linearRampToValueAtTime(0,t+1);
-  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1.05);log('Teste a '+f+' Hz')};
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1.05);muteTill=performance.now()+2000;log('Teste a '+f+' Hz')};
 
 const sliders={sens:[v=>v+' / 30'],vol:[v=>v+'%'],dur:[v=>(+v).toLocaleString('pt-BR')+' s'],win:[v=>v+' s'],max:[v=>v],need:[v=>v==1?'1 (dispara no primeiro)':v+' em até 5 s'],tf:[v=>(+v).toLocaleString('pt-BR')+' Hz']};
 for(const k in sliders){const el=$(k),lab=$('v'+k[0].toUpperCase()+k.slice(1));el.value=S.set[k];lab.textContent=sliders[k][0](el.value);
@@ -368,7 +369,7 @@ $('check').onclick=async()=>{
       const q=await meas(f,400);
       const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.value=f;
       g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(S.set.vol/100,t+.03);g.gain.setValueAtTime(S.set.vol/100,t+.9);g.gain.linearRampToValueAtTime(0,t+.95);
-      o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1);
+      o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+1);muteTill=performance.now()+1800;
       await sleep(150);const on=await meas(f,600);await sleep(300);
       res.push({f,d:on-q});
     }
